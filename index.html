@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profit-to-Cash Bridge</title>
+<meta name="description" content="Does a company's profit turn into cash? Module 1 of a corporate finance dashboard.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div><p class="muted">Corporate finance dashboard, module 1</p><h1>Profit-to-Cash Bridge</h1></div>
+  <div class="controls">
+    <label>Company<select id="company"></select></label>
+    <label>Year<select id="year"></select></label>
+    <button id="import" type="button">Import CSV</button>
+    <button id="template" type="button">Get template</button>
+    <button id="remove" type="button" hidden>Remove company</button>
+    <input id="file" type="file" accept=".csv,text/csv" hidden>
+  </div>
+</header>
+<p id="msg" role="status" hidden></p>
+<main>
+  <section id="summary"><h2 id="verdict"></h2><p id="update" class="muted"></p><div id="tiles"></div></section>
+  <div class="grid">
+    <section class="card wide"><h2 id="bridge-title"></h2><p class="muted">₹ crore. “Working capital and other” is whatever is left after adding back depreciation and finance cost.</p><div id="bridge"></div></section>
+    <section class="card"><h2>Profit against operating cash</h2><p class="muted">₹ crore, by year to March</p><div id="history"></div></section>
+    <section class="card"><h2>Interest cover: accounting against cash</h2><p class="muted">Times covered. Below the dashed line (1.0x), the measure does not cover interest.</p><div id="cover"></div></section>
+    <section class="card wide"><h2 id="peer-title"></h2><p class="muted">Total CFO divided by total PAT over five years</p><div id="peers"></div></section>
+  </div>
+  <section class="card"><h2>Flags and what to ask</h2><p class="muted">Thresholds are starting points set for this course, not regulatory limits.</p><div id="rules"></div></section>
+  <div class="grid">
+    <section class="card"><h2>Promise pricer</h2><p class="muted">What is a future payment worth today?</p>
+      <form id="pv" class="fields">
+        <label>Promised amount (₹)<input name="amount" type="number" min="1" step="any" value="1000"></label>
+        <label>Days until paid<input name="days" type="number" min="1" step="1" value="365"></label>
+        <label>Risk-free rate (%)<input name="rf" type="number" step="any" value="7.23"></label>
+        <label>Risk premium (%)<input name="premium" type="number" step="any" value="0"></label>
+        <label>Price offered today (₹)<input name="price" type="number" min="0" step="any" value="900"></label>
+      </form>
+      <div id="pv-out" aria-live="polite"></div>
+      <p class="muted">7.23% is the 10-year G-Sec yield quoted by SBI Research in mid-December 2026. Update it before use.</p>
+    </section>
+    <section class="card"><h2>Cash locked in working capital</h2><p class="muted">What does a shorter cycle release?</p>
+      <form id="nwc" class="fields">
+        <label>Days now<input name="current" type="number" step="any"></label>
+        <label>Target days<input name="target" type="number" step="any"></label>
+        <label>Annual revenue (₹ Cr)<input name="revenue" type="number" min="0" step="any"></label>
+        <label>Funding cost (%)<input name="rate" type="number" step="any" value="9"></label>
+        <label>Case<select name="case"><option value="0">Bear: no change</option><option value="0.5">Base: half of target</option><option value="1" selected>Bull: full target</option></select></label>
+      </form>
+      <div id="nwc-out" aria-live="polite"></div><p id="nwc-note" class="muted"></p>
+    </section>
+  </div>
+  <section class="card"><details><summary>All figures and ratios</summary><div id="table" class="scroll"></div></details></section>
+</main>
+<footer class="muted"><p id="source"></p>
+<p>CFO is shown before interest because non-financial companies under Ind AS 7 normally report interest paid under financing. Finance cost from the P&amp;L stands in for interest paid. For learning only. Verify figures against the annual report. Not investment advice.</p></footer>
+<div id="tip" role="presentation" hidden></div>
+<script src="data/companies.js"></script><script src="js/engine.js"></script><script src="js/app.js"></script>
+</body>
+</html>
