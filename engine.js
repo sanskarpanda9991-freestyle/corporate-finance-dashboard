@@ -18,6 +18,27 @@
     };
   }
 
+  /* Cash flow from assets (FIN 2 to 6). Needs this year's and last year's balance sheet, or returns null.
+     book = the lecture's working capital; op = without cash and short-term debt; acc = op, with acceptances as debt too. */
+  function cashFromAssets(c, p) {
+    const need = ["nfa", "ca", "cl", "cash", "stBorrowings", "otherFinCl", "ltDebt"];
+    if (!c || !p || !ok(c.ebitda, c.tax, c.depreciation, c.interest, c.dividends, c.sharesIssued) || !need.every((k) => ok(c[k], p[k]))) return null;
+    const book = (r) => r.ca - r.cl, op = (r) => r.ca - r.cash - (r.cl - r.stBorrowings - r.otherFinCl);
+    const ocf = c.ebitda - c.tax; // the same as EBIT + depreciation - tax
+    const ncs = c.nfa - p.nfa + c.depreciation, hasAcc = ok(c.acceptances, p.acceptances);
+    const dNwc = { book: book(c) - book(p), op: op(c) - op(p), acc: hasAcc ? op(c) + c.acceptances - op(p) - p.acceptances : null };
+    const cffa = Object.fromEntries(Object.entries(dNwc).map(([k, v]) => [k, v == null ? null : ocf - ncs - v]));
+    const newDebt = c.ltDebt + c.stBorrowings - p.ltDebt - p.stBorrowings;
+    const lenders = { book: c.interest - (c.ltDebt - p.ltDebt), op: c.interest - newDebt, acc: hasAcc ? c.interest - newDebt - (c.acceptances - p.acceptances) : null };
+    return { ebit: c.ebitda - c.depreciation, ocf, ncs, dNwc, cffa, lenders, owners: c.dividends - c.sharesIssued,
+      cfoToOcf: div(c.cfo, ocf), avgTax: div(c.tax, c.tax + c.pat) };
+  }
+  /* Next year if operating cash flow stays the same. */
+  function nextYear(c, a, nwcShare, capexShare) {
+    const cffa = a.ocf - a.ncs * capexShare - a.dNwc.op * nwcShare;
+    return { cffa, newFunding: c.interest + c.dividends - cffa };
+  }
+
   /* Everything as of one year: that year, the prior year, and the five years ending there. */
   function analyse(company, year) {
     const all = company.years.slice().sort((a, b) => a.year - b.year).map(yearMetrics);
@@ -28,11 +49,13 @@
     const pat = full ? sum(win, "pat") : null, cfo = full ? sum(win, "cfo") : null, interest = full ? sum(win, "interest") : null;
     const five = { full, pat, cfo, interest, conversion: div(cfo, pat), cfoCover: div(cfo, interest),
       afterInterest: ok(cfo, interest) ? cfo - interest : null };
-    return { all, cur, prev, five, rules: rules(cur, prev, five) };
+    const cfa = cashFromAssets(cur, prev);
+    const cfaYears = all.filter((r, i) => i > 0 && all[i - 1].year === r.year - 1 && cashFromAssets(r, all[i - 1])).map((r) => r.year);
+    return { all, cur, prev, five, cfa, cfaYears, rules: rules(cur, prev, five, cfa) };
   }
 
   /* fired: true / false / null (null = the data needed is missing). */
-  function rules(c, p, f) {
+  function rules(c, p, f, a) {
     const t = (vals, test) => (ok(...vals) ? test() : null);
     const pv = (k) => (p ? p[k] : null);
     return [
@@ -64,6 +87,30 @@
         fired: t([c.ebitdaCover, pv("ebitdaCover"), c.cfoCover, pv("cfoCover")], () => c.ebitdaCover > p.ebitdaCover && c.cfoCover < p.cfoCover),
         soWhat: "Do not rely on an EBITDA covenant alone. Add a cash or receivables test.",
         ask: "Would you accept a covenant tied to receivables or operating cash flow?" },
+      { id: 8, tone: "good", title: "Self-funding", test: "Operating cash covers capital spending and working capital, and lenders receive net cash",
+        fired: a ? a.cffa.op > 0 && a.lenders.op > 0 : null,
+        soWhat: "The business pays its own way. Compete for the relationship.",
+        ask: "As debt comes down, what would you use a larger committed limit for?" },
+      { id: 9, tone: "critical", title: "Growth is eating the cash", test: "OCF above zero, but operating cash flow from assets below zero",
+        fired: a ? a.ocf > 0 && a.cffa.op < 0 : null,
+        soWhat: "Operations earn cash, then working capital or capital spending absorbs it. Find which balance grew.",
+        ask: "Which receivables and unbilled work grew fastest, and when do they turn into cash?" },
+      { id: 10, tone: "critical", title: "Short-term debt is hiding the gap", test: "The lecture formula is above zero, but below zero once short-term debt is taken out",
+        fired: a ? a.cffa.book > 0 && a.cffa.op < 0 : null,
+        soWhat: "Reclassify short-term debt before you judge cash flow.",
+        ask: "How much short-term borrowing funds permanent working capital instead of a seasonal peak?" },
+      { id: 11, tone: "critical", title: "Borrowing while paying dividends", test: "Lenders put in more than the year's finance cost, and dividends were paid",
+        fired: a ? a.lenders.op < 0 && c.dividends > 0 : null,
+        soWhat: "Consider a dividend condition in the loan terms.",
+        ask: "How does the board set dividends when operating cash flow is negative?" },
+      { id: 12, tone: "warning", title: "Tax timing drain", test: "Tax paid is more than 25% above the tax expense",
+        fired: t([c.tax, c.taxPaid], () => c.taxPaid > 0 && c.taxPaid > 1.25 * c.tax),
+        soWhat: "Cash is leaving faster than the P&L shows. Check refunds and disputes.",
+        ask: "What refunds are due, and when do you expect them?" },
+      { id: 13, tone: "warning", title: "Working capital funded by banks", test: "Profit without cash and Short-term debt is hiding the gap, both raised",
+        fired: a && ok(c.pat, c.cfo) ? c.pat > 0 && c.cfo < 0 && a.cffa.book > 0 && a.cffa.op < 0 : null,
+        soWhat: "Check drawing power and stock and debtor statements before raising limits.",
+        ask: "What share of the current limits is used on an average day?" },
     ];
   }
 
@@ -128,7 +175,7 @@
     return [...out.values()];
   }
 
-  const api = { analyse, yearMetrics, presentValue, impliedReturn, nwcRelease, parseCompanies, REQUIRED };
+  const api = { analyse, cashFromAssets, nextYear, yearMetrics, presentValue, impliedReturn, nwcRelease, parseCompanies, REQUIRED };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CFEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);

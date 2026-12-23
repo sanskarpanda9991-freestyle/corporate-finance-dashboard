@@ -9,7 +9,7 @@
 
   const minus = (s) => s.replace("-", "−");
   const num = (v, d = 0) => (v == null ? "n/a" : minus(v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })));
-  const cr = (v) => (v == null ? "n/a" : (v < 0 ? "−₹" : "₹") + num(Math.abs(v)) + " Cr");
+  const cr = (v) => (v == null ? "n/a" : (v < 0 ? "−\u2060₹" : "₹") + num(Math.abs(v)) + " Cr");
   const rs = (v) => "₹" + num(v, 2);
   const pct = (v, d = 0) => (v == null ? "n/a" : num(v * 100, d) + "%");
   const x = (v) => (v == null ? "n/a" : num(v, 2) + "x");
@@ -64,26 +64,75 @@
   }
   const legend = (items) => h("div", { class: "legend" }, ...items.map(([t, c]) => h("span", null, h("i", { style: `background:var(${c})` }), t)));
 
-  function drawBridge() {
-    const c = a.cur, host = $("bridge");
-    $("bridge-title").textContent = `Where ${fy(c.year)} profit went`;
-    const steps = [["Profit (PAT)", "PAT", c.pat, "--pat", 1], ["Depreciation", "Depn", c.depreciation], ["Finance cost", "Fin.", c.interest],
-      ["Working capital and other", "WC", c.residual], ["Operating cash (CFO)", "CFO", c.cfo, "--cfo", 1], ["Interest", "Int.", -c.interest], ["CFO after interest", "Net", c.afterInterest, "--cfo", 1]];
+  /* steps: [name, short name, value, colour variable if it is a total] */
+  function waterfall(host, label, steps) {
     let run = 0;
-    const bars = steps.map(([name, short, v, col, total]) => { const from = total ? 0 : run; run = total ? v : run + v; return { name, short, v, col, total, from, to: run }; });
+    const bars = steps.map(([name, short, v, col]) => { const from = col ? 0 : run; run = col ? v : run + v; return { name, short, v, col, from, to: run }; });
     const pts = bars.flatMap((b) => [b.from, b.to]);
-    const f = frame(host, `Bridge from profit of ${cr(c.pat)} to operating cash of ${cr(c.cfo)} and ${cr(c.afterInterest)} after interest`, Math.min(...pts), Math.max(...pts), 300, (v) => num(v));
-    const band = (f.W - f.m.l - f.m.r) / bars.length, w = Math.min(24, band * 0.6), narrow = band < 125;
+    const f = frame(host, label, Math.min(...pts), Math.max(...pts), 300, (v) => num(v));
+    const band = (f.W - f.m.l - f.m.r) / bars.length, w = Math.min(24, band * 0.6), narrow = band < 125, tiny = band < 52;
     bars.forEach((b, i) => {
       const cx = f.m.l + band * (i + 0.5), y0 = f.y(b.from), y1 = f.y(b.to);
       if (i < bars.length - 1) f.svg.append(s("line", { x1: cx + w / 2, x2: cx + band - w / 2, y1, y2: y1, stroke: "var(--axis)" }));
       f.svg.append(column(cx - w / 2, w, y0, y1, b.col ? `var(${b.col})` : "var(--step)"));
-      const below = b.to < b.from;
-      f.svg.append(s("text", { class: "v", x: cx, y: y1 + (below ? 15 : -6), "text-anchor": "middle", style: band < 52 ? "font-size:10px" : "" }, (b.total || b.v < 0 ? "" : "+") + num(b.v)));
-      f.svg.append(s("text", { x: cx, y: f.H - 4, "text-anchor": "middle", style: band < 52 ? "font-size:11px" : "" }, narrow ? b.short : b.name));
+      f.svg.append(s("text", { class: "v", x: cx, y: y1 + (b.to < b.from ? 15 : -6), "text-anchor": "middle", style: tiny ? "font-size:10px" : "" }, (b.col || b.v < 0 ? "" : "+") + num(b.v)));
+      f.svg.append(s("text", { x: cx, y: f.H - 4, "text-anchor": "middle", style: tiny ? "font-size:11px" : "" }, narrow ? b.short : b.name));
       const hit = s("rect", { class: "hit", x: cx - band / 2, y: f.m.t, width: band, height: f.H - f.m.t - f.m.b });
       hover(hit, `${b.name}\n${cr(b.v)}`); f.svg.append(hit);
     });
+  }
+  function drawBridge() {
+    const c = a.cur;
+    $("bridge-title").textContent = `Where ${fy(c.year)} profit went`;
+    waterfall($("bridge"), `Bridge from profit of ${cr(c.pat)} to operating cash of ${cr(c.cfo)} and ${cr(c.afterInterest)} after interest`,
+      [["Profit (PAT)", "PAT", c.pat, "--pat"], ["Depreciation", "Depn", c.depreciation], ["Finance cost", "Fin.", c.interest], ["Working capital and other", "WC", c.residual],
+        ["Operating cash (CFO)", "CFO", c.cfo, "--cfo"], ["Interest", "Int.", -c.interest], ["CFO after interest", "Net", c.afterInterest, "--cfo"]]);
+  }
+  function drawCfa() {
+    const f = a.cfa, on = !!f, sel = $("method");
+    ["method-box", "who-note", "cfa-note"].forEach((id) => { $(id).hidden = !on; });
+    $("next").hidden = !on;
+    if (!on) {
+      const msg = "Needs balance sheet figures for this year and the year before. " + (a.cfaYears.length ? `For ${co.name}, choose ${a.cfaYears.map(fy).join(", ")}.` : "The import template has columns for them.");
+      ["cfa", "who", "next-out"].forEach((id) => $(id).replaceChildren(h("p", { class: "out" }, id === "cfa" ? msg : "Not available for this year.")));
+      return;
+    }
+    const acc = sel.querySelector('[value="acc"]'); acc.disabled = f.cffa.acc == null;
+    acc.textContent = f.cffa.acc == null ? "Acceptances as debt (not reported)" : "Acceptances counted as debt too";
+    if (acc.disabled && sel.value === "acc") sel.value = "op";
+    const m = sel.value, v = f.cffa[m];
+    waterfall($("cfa"), `Operating cash flow ${cr(f.ocf)}, capital spending ${cr(f.ncs)}, working capital increase ${cr(f.dNwc[m])}, cash flow from assets ${cr(v)}`,
+      [["Operating cash flow (OCF)", "OCF", f.ocf, "--cfa"], ["Net capital spending", "Capex", -f.ncs], ["Change in working capital", "NWC", -f.dNwc[m]], ["Cash flow from assets", "CFFA", v, "--cfa"]]);
+    $("cfa-note").textContent = `Lecture formula ${cr(f.cffa.book)}. Without cash and short-term debt ${cr(f.cffa.op)}.` + (f.cffa.acc == null ? "" : ` With acceptances as debt too ${cr(f.cffa.acc)}.`) +
+      (f.cffa.book > 0 && f.cffa.op < 0 ? " The lecture formula looks better because it counts bank loans due within a year like supplier credit." : "");
+    drawWho(m);
+  }
+  function drawWho(m) {
+    const f = a.cfa, host = $("who"), rows = [["Lenders", f.lenders[m]], ["Shareholders", f.owners]];
+    host.replaceChildren();
+    const W = Math.max(260, host.clientWidth), H = 96, L = 92, pad = 62, lo = Math.min(0, ...rows.map((r) => r[1])), hi = Math.max(0, ...rows.map((r) => r[1]));
+    const x0 = L + (lo < 0 ? pad : 4), x1 = W - (hi > 0 ? pad : 4), X = (v) => x0 + ((v - lo) / (hi - lo || 1)) * (x1 - x0);
+    const say2 = ([n, v]) => `${n} ${v < 0 ? "put in" : "received"} ${cr(Math.abs(v))}`;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": rows.map(say2).join(", ") });
+    rows.forEach((r, i) => {
+      const cy = 24 + i * 46, a0 = X(0), a1 = X(r[1]), k = a1 >= a0 ? 1 : -1, q = Math.min(4, Math.abs(a1 - a0));
+      svg.append(s("text", { x: 0, y: cy + 4 }, r[0]));
+      svg.append(s("path", { fill: "var(--cfa)", d: `M${a0},${cy - 10}H${a1 - k * q}Q${a1},${cy - 10} ${a1},${cy - 10 + q}V${cy + 10 - q}Q${a1},${cy + 10} ${a1 - k * q},${cy + 10}H${a0}Z` }));
+      svg.append(s("text", { class: "v", x: a1 + k * 8, y: cy + 4, "text-anchor": k > 0 ? "start" : "end" }, num(r[1])));
+      const hit = s("rect", { class: "hit", x: 0, y: cy - 22, width: W, height: 44 }); hover(hit, say2(r)); svg.append(hit);
+    });
+    svg.append(s("line", { x1: X(0), x2: X(0), y1: 2, y2: H - 2, stroke: "var(--axis)" }));
+    host.append(svg);
+    const gap = f.cffa.book - f.lenders.book - f.owners;
+    $("who-note").textContent = (m === "book" ? "Counts long-term debt only, as in the lecture. " : m === "op" ? "Counts all borrowings. " : "Counts all borrowings and acceptances. ") +
+      `In the lecture both sides match. Here the lecture formula leaves ${cr(gap)} unexplained, because real accounts also hold currency, exceptional and other items.`;
+  }
+  function drawNext() {
+    if (!a.cfa) return;
+    const f = $("next").elements, r = E.nextYear(a.cur, a.cfa, +f.nwc.value, +f.capex.value);
+    $("next-out").replaceChildren(h("p", { class: "result" }, `Cash flow from assets ${cr(r.cffa)}`),
+      h("p", { class: "out" }, r.newFunding > 0 ? `To pay finance cost and dividends as well, it would need about ${cr(r.newFunding)} from new borrowing, new shares or its cash balance.`
+        : `That covers finance cost and dividends, with about ${cr(-r.newFunding)} left to repay debt or build cash.`));
   }
   function drawHistory() {
     const host = $("history"), R = a.all, v = R.flatMap((r) => [r.pat, r.cfo]);
@@ -160,7 +209,8 @@
       tile("CFO / PAT", pct(c.conversion), c.conversion == null ? "Not meaningful without a profit" : "This year"),
       tile("CFO / PAT, five years", pct(f.conversion), f.full ? `${cr(f.cfo)} of ${cr(f.pat)}` : "Needs five years of data"),
       tile("CFO after interest", cr(c.afterInterest), `Free cash flow ${cr(c.fcf)}`),
-      tile("Interest cover, cash", x(c.cfoCover), `EBITDA cover ${x(c.ebitdaCover)}`));
+      tile("Interest cover, cash", x(c.cfoCover), `EBITDA cover ${x(c.ebitdaCover)}`),
+      tile("Cash flow from assets", a.cfa ? cr(a.cfa.cffa.op) : "n/a", a.cfa ? "Without cash and short-term debt" : "Needs balance sheet figures"));
   }
   function drawRules() {
     const label = { good: "Green flag", warning: "Amber flag", critical: "Red flag" }, rank = (r) => (r.fired ? { critical: 0, warning: 1, good: 2 }[r.tone] : r.fired === false ? 3 : 4);
@@ -175,8 +225,10 @@
   }
   function drawTable() {
     const F = [["Revenue", "revenue", num], ["EBITDA", "ebitda", num], ["Depreciation", "depreciation", num], ["Finance cost", "interest", num], ["PAT", "pat", num], ["CFO", "cfo", num], ["Investing cash flow", "cfi", num], ["Financing cash flow", "cff", num], ["Free cash flow", "fcf", num], ["Capex (CFO less FCF)", "capex", num], ["Working capital and other", "residual", num], ["CFO after interest", "afterInterest", num], ["Borrowings", "borrowings", num],
-      ["Debtor days", "debtorDays", num], ["Working capital days", "wcDays", num], ["CFO / PAT", "conversion", pct], ["CFO / interest", "cfoCover", x], ["EBITDA / interest", "ebitdaCover", x]];
-    $("table").replaceChildren(table(["₹ crore unless noted", ...a.all.map((r) => fy(r.year))], F.map(([t, k, f]) => [t, ...a.all.map((r) => f(r[k]))])));
+      ["Debtor days", "debtorDays", num], ["Working capital days", "wcDays", num], ["Tax expense", "tax", num], ["Tax paid", "taxPaid", num], ["Net fixed assets", "nfa", num], ["Current assets", "ca", num], ["Current liabilities", "cl", num], ["Cash and similar", "cash", num], ["Short-term borrowings", "stBorrowings", num], ["Acceptances", "acceptances", num], ["Long-term debt", "ltDebt", num], ["Dividends paid", "dividends", num], ["New shares issued", "sharesIssued", num], ["CFO / PAT", "conversion", pct], ["CFO / interest", "cfoCover", x], ["EBITDA / interest", "ebitdaCover", x], ["Average tax rate", "avgTax", pct],
+      ["OCF (lecture)", "ocf", num], ["Net capital spending", "ncs", num], ["CFFA, lecture formula", "cffaBook", num], ["CFFA, without cash and short-term debt", "cffaOp", num], ["CFFA, acceptances as debt too", "cffaAcc", num]];
+    const full = a.all.map((r, i) => { const q = i && a.all[i - 1].year === r.year - 1 ? E.cashFromAssets(r, a.all[i - 1]) : null; return { ...r, avgTax: r.tax > 0 && r.pat > 0 ? r.tax / (r.tax + r.pat) : null, ...(q ? { ocf: q.ocf, ncs: q.ncs, cffaBook: q.cffa.book, cffaOp: q.cffa.op, cffaAcc: q.cffa.acc } : {}) }; });
+    $("table").replaceChildren(table(["₹ crore unless noted", ...a.all.map((r) => fy(r.year))], F.map(([t, k, f]) => [t, ...full.map((r) => f(r[k]))])));
   }
   const val = (form, k) => { const v = form.elements[k].value; return v.trim() === "" ? NaN : +v; };
   function drawPv() {
@@ -197,10 +249,10 @@
   }
 
   /* ---------- state ---------- */
-  function charts() { drawBridge(); drawHistory(); drawCover(); drawPeers(); }
+  function charts() { drawBridge(); drawCfa(); drawHistory(); drawCover(); drawPeers(); }
   function render(y) {
     a = E.analyse(co, y);
-    drawSummary(); drawRules(); drawTable(); charts();
+    drawSummary(); drawRules(); drawTable(); charts(); drawNext();
     const so = $("source"); so.replaceChildren("Data: "); so.append(co.source ? link(co.source) : "your imported CSV", co.source ? ". Consolidated, year to March, collected December 2026." : ", stored only in this browser.");
   }
   function pick(id) {
@@ -230,11 +282,12 @@
     e.target.value = "";
   };
   $("template").onclick = () => {
-    const cols = ["company", ...D.FIELDS], rows = D.COMPANIES[0].years.map((r) => ["Example Ltd", ...D.FIELDS.map((f) => r[f])].join(","));
+    const cols = ["company", ...D.FIELDS], rows = D.COMPANIES[0].years.map((r) => ["Example Ltd", ...D.FIELDS.map((f) => r[f] ?? "")].join(","));
     const u = URL.createObjectURL(new Blob([[cols.join(","), ...rows].join("\n")], { type: "text/csv" }));
     h("a", { href: u, download: "company-template.csv" }).click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
   };
   $("remove").onclick = () => { const n = co.name; imported = imported.filter((c) => c.id !== co.id); save(); pick(); say(`Removed ${n}.`); };
+  $("method").onchange = drawCfa; $("next").oninput = drawNext; $("next").onsubmit = (e) => e.preventDefault();
   $("pv").oninput = drawPv; $("nwc").oninput = drawNwc;
   $("pv").onsubmit = $("nwc").onsubmit = (e) => e.preventDefault();
   let w = innerWidth, timer; addEventListener("resize", () => { if (innerWidth === w) return; w = innerWidth; clearTimeout(timer); timer = setTimeout(charts, 120); });

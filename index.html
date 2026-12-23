@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Profit-to-Cash Bridge</title>
+<title>Cash Flow Dashboard</title>
 <meta name="description" content="Does a company's profit turn into cash? Module 1 of a corporate finance dashboard.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div><p class="muted">Corporate finance dashboard, module 1</p><h1>Profit-to-Cash Bridge</h1></div>
+  <div><p class="muted">Corporate finance dashboard, module 1</p><h1>Cash Flow Dashboard</h1></div>
   <div class="controls">
     <label>Company<select id="company"></select></label>
     <label>Year<select id="year"></select></label>
@@ -28,6 +28,17 @@
     <section class="card"><h2>Profit against operating cash</h2><p class="muted">₹ crore, by year to March</p><div id="history"></div></section>
     <section class="card"><h2>Interest cover: accounting against cash</h2><p class="muted">Times covered. Below the dashed line (1.0x), the measure does not cover interest.</p><div id="cover"></div></section>
     <section class="card wide"><h2 id="peer-title"></h2><p class="muted">Total CFO divided by total PAT over five years</p><div id="peers"></div></section>
+  </div>
+  <div class="grid">
+    <section class="card wide"><div class="head"><div><h2>Cash flow from assets</h2><p class="muted">₹ crore. OCF is the lecture's operating cash flow, before working capital. The CFO figures elsewhere on this page are after it.</p></div>
+      <label id="method-box">Working capital method<select id="method"><option value="book">Lecture formula</option><option value="op" selected>Without cash and short-term debt</option><option value="acc">Acceptances counted as debt too</option></select></label></div>
+      <div id="cfa"></div><p id="cfa-note"></p></section>
+    <section class="card"><h2>Who got the cash?</h2><p class="muted">₹ crore. Right: they received cash. Left: they put cash in.</p><div id="who"></div><p id="who-note" class="muted"></p></section>
+    <section class="card"><h2>What if next year…</h2><p class="muted">Keeps this year's OCF, finance cost and dividends. Uses the method without cash and short-term debt.</p>
+      <form id="next" class="fields">
+        <label>Working capital growth<select name="nwc"><option value="1">Bear: repeats</option><option value="0.5" selected>Base: half</option><option value="0">Bull: none</option></select></label>
+        <label>Capital spending<select name="capex"><option value="0.8">20% lower</option><option value="1" selected>Same</option><option value="1.2">20% higher</option></select></label>
+      </form><div id="next-out" aria-live="polite"></div></section>
   </div>
   <section class="card"><h2>Flags and what to ask</h2><p class="muted">Thresholds are starting points set for this course, not regulatory limits.</p><div id="rules"></div></section>
   <div class="grid">

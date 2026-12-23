@@ -1,5 +1,5 @@
-:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);--pat:#257de0;--cfo:#f47230;--ebitda:#00b894;--step:#a9a9a9;--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.1);--pat:#338ced;--cfo:#e76624;--ebitda:#00a888;--step:#757575}}
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);--pat:#257de0;--cfo:#f47230;--ebitda:#00b894;--cfa:#6a4ce2;--step:#a9a9a9;--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.1);--pat:#338ced;--cfo:#e76624;--ebitda:#00a888;--cfa:#9887ef;--step:#757575}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0 auto;max-width:1160px;padding:24px 16px 48px;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -26,6 +26,7 @@ svg{display:block;width:100%;margin-top:12px;overflow:visible}svg text{font-size
 .rule strong{display:block}.rule p{font-size:15px;margin-top:4px}.rule.off strong{font-weight:500}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0;align-items:end}
 .result{font-size:20px;font-weight:600;margin:4px 0}.out{margin:0 0 12px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:start}.head>div{flex:1 1 320px;max-width:44em}#cfa-note{margin-top:12px}#who-note{margin-top:10px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin-top:10px}
 th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--grid);white-space:nowrap;font-weight:400}th:first-child{text-align:left}thead th{color:var(--ink2)}td.base{font-weight:700}
 summary{cursor:pointer;font-weight:600;font-size:18px}footer{margin-top:24px;display:grid;gap:8px;max-width:60em}

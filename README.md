@@ -1,24 +1,22 @@
 # Corporate Finance Dashboard
 
-Module 1, the Profit-to-Cash Bridge: does a company's profit turn into cash, and what is a promised payment worth today?
+Module 1, cash flow from financial statements (FIN 1 to 6): does profit turn into cash, do the assets fund themselves, and who ends up with the cash?
 
 It is a static site. There is no server, build step or dependency.
 
 ## Put it on GitHub Pages
 
-1. Create a **public** repository on GitHub. Free accounts need a public one for Pages.
-2. Choose **Add file > Upload files** and drag in everything inside this folder, including the `js`, `data` and `tests` folders. `index.html` must sit at the top level. Commit.
-3. Open **Settings > Pages**. Set Source to **Deploy from a branch**, pick `main` and `/ (root)`, then **Save**.
-4. After a short wait the same page shows your link, `https://<username>.github.io/<repository>/`.
+1. Upload every file in this folder to the top level of a **public** repository.
+2. Open **Settings > Pages**, choose **Deploy from a branch**, pick `main` and `/ (root)`, then **Save**.
 
-To try it first, double-click `index.html`.
+To update an existing site, use **Add file > Upload files** and commit. Files with the same name are replaced.
 
-The site is public. Keep client or bank data out of the repository. Files loaded with **Import CSV** stay in your own browser and are not uploaded.
+The site is public. Keep client or bank data out of the repository. Files loaded with **Import CSV** stay in your own browser.
 
 ## Add a company
 
 - **For yourself:** choose **Get template**, fill one row per year, then **Import CSV**.
-- **For everyone using the site:** add a block to `data/companies.js`.
+- **For everyone using the site:** add a block to `companies.js`.
 
 Amounts are in ₹ crore. The Screener row for each column:
 
@@ -33,17 +31,21 @@ Amounts are in ₹ crore. The Screener row for each column:
 | `borrowings` | Borrowings |
 | `debtorDays`, `wcDays` | Debtor Days, Working Capital Days |
 
+The remaining columns come from the annual report's balance sheet and cash flow statement. The comment at the top of `companies.js` explains each one. They are needed for two years in a row to show cash flow from assets.
+
 `cfi` onwards may be blank. Rules that need a missing figure show "Not enough data". Five-year measures need five consecutive years.
 
 This model suits non-financial companies. Do not use it for banks or NBFCs, where interest is part of operations.
+
+Screener's Interest and Operating Profit can include other charges. Where they differ, use the company's reported finance cost and EBITDA.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `data/companies.js` | Company figures and sources |
-| `js/engine.js` | Formulas, flag rules, CSV reader |
-| `js/app.js` | Charts and controls |
-| `tests/engine.test.js` | Checks; run `node --test` |
+| `companies.js` | Company figures and sources |
+| `engine.js` | Formulas, flag rules, CSV reader |
+| `app.js` | Charts and controls |
+| `engine.test.js` | Checks; run `node --test` |
 
-Change a flag threshold in `rules()` inside `js/engine.js`.
+Change a flag threshold in `rules()` inside `engine.js`.
